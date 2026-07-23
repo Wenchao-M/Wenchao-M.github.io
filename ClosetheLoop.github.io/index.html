@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Closing the Loop: Training-Free Revisit Consistency for Autoregressive Generative Rendering</title>
+<meta name="description" content="A training-free method that keeps autoregressive video generators consistent when the camera revisits a location: pose-retrieved loop-closure memory plus a geometry-guided attention bias.">
+<meta property="og:title" content="Closing the Loop: Training-Free Revisit Consistency for Autoregressive Generative Rendering">
+<meta property="og:description" content="Pose-retrieved loop-closure memory + geometry-guided attention bias. No post-training.">
+<meta property="og:image" content="static/images/fig1.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 22 C2 14 10 5 18 6 C27 7 30 15 25 21 C21 26 13 27 10 23' fill='none' stroke='%232456E0' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='22' r='3.4' fill='%232456E0'/%3E%3Ccircle cx='11' cy='24.5' r='3.4' fill='%23E03B3B'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   Tokens
+   ============================================================ */
+:root{
+  --ink:        #171A21;
+  --muted:      #59616F;
+  --faint:      #8A93A3;
+  --paper:      #F3F5F7;   /* cool porcelain workspace */
+  --card:       #FFFFFF;
+  --line:       #DFE4EB;
+  --line-soft:  #EAEEF3;
+  --visit:      #2456E0;   /* blue  = first visit  (matches paper figures) */
+  --return:     #E03B3B;   /* red   = return / revisit */
+  --visit-soft: #EDF2FE;
+  --return-soft:#FDEEEE;
+  --ours-tint:  #F0F4FE;
+
+  --font-display: "Sora", "Avenir Next", system-ui, sans-serif;
+  --font-body:    "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --font-mono:    "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+
+  --w-text:  56rem;   /* 896px prose column   */
+  --w-wide:  71rem;   /* 1136px figure column */
+  --radius:  14px;
+  --shadow:  0 1px 2px rgba(23,26,33,.05), 0 10px 30px -18px rgba(23,26,33,.18);
+}
+
+*{ box-sizing:border-box; margin:0; padding:0; }
+html{ scroll-behavior:smooth; }
+body{
+  font-family:var(--font-body);
+  color:var(--ink);
+  background:var(--paper);
+  font-size:1.0625rem;
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+img{ max-width:100%; display:block; }
+a{ color:inherit; }
+:focus-visible{ outline:2px solid var(--visit); outline-offset:2px; border-radius:4px; }
+
+.wrap{ max-width:var(--w-text); margin-inline:auto; padding-inline:1.25rem; }
+.wrap-wide{ max-width:var(--w-wide); margin-inline:auto; padding-inline:1.25rem; }
+
+/* ============================================================
+   Top bar
+   ============================================================ */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:rgba(243,245,247,.86);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line-soft);
+}
+.topbar-inner{
+  max-width:var(--w-wide); margin-inline:auto; padding:.65rem 1.25rem;
+  display:flex; align-items:center; gap:1rem;
+}
+.brand{
+  display:flex; align-items:center; gap:.55rem;
+  font-family:var(--font-display); font-weight:600; font-size:.95rem;
+  text-decoration:none; white-space:nowrap;
+}
+.brand svg{ width:22px; height:22px; flex:none; }
+.topnav{ margin-left:auto; display:flex; gap:1.1rem; font-size:.86rem; }
+.topnav a{ text-decoration:none; color:var(--muted); font-weight:500; }
+.topnav a:hover{ color:var(--ink); }
+@media (max-width:760px){ .topnav{ display:none; } }
+
+/* ============================================================
+   Hero
+   ============================================================ */
+.hero{ padding:4.2rem 0 2.6rem; text-align:center; }
+.review-chip{
+  display:inline-block; font-family:var(--font-mono); font-size:.72rem; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--muted);
+  border:1px solid var(--line); border-radius:999px; padding:.34rem .85rem; background:var(--card);
+}
+h1{
+  font-family:var(--font-display); font-weight:700;
+  font-size:clamp(1.7rem, 4.2vw, 2.85rem);
+  line-height:1.16; letter-spacing:-.015em;
+  max-width:60rem; margin:1.2rem auto .9rem;
+}
+h1 .thin{ font-weight:500; color:var(--muted); }
+.authors{ color:var(--muted); font-size:1rem; }
+.authors b{ color:var(--ink); font-weight:600; }
+.venue{ color:var(--faint); font-size:.92rem; margin-top:.2rem; }
+
+.btn-row{ display:flex; flex-wrap:wrap; gap:.6rem; justify-content:center; margin-top:1.5rem; }
+.btn{
+  display:inline-flex; align-items:center; gap:.5rem;
+  font-family:var(--font-display); font-weight:600; font-size:.9rem;
+  padding:.6rem 1.15rem; border-radius:999px; text-decoration:none;
+  border:1px solid var(--ink); transition:transform .12s ease, box-shadow .12s ease;
+}
+.btn:hover{ transform:translateY(-1px); box-shadow:var(--shadow); }
+.btn-solid{ background:var(--ink); color:#fff; }
+.btn-ghost{ background:var(--card); color:var(--ink); }
+.btn svg{ width:15px; height:15px; }
+
+/* --- Signature: the loop diagram ------------------------------ */
+.loop-figure{ margin:2.6rem auto .4rem; max-width:var(--w-wide); padding-inline:1.25rem; }
+.loop-figure svg{ width:100%; height:auto; display:block; }
+.loop-caption{
+  max-width:44rem; margin:.9rem auto 0; color:var(--muted); font-size:.95rem; line-height:1.55;
+}
+@media (prefers-reduced-motion: reduce){ .traveler{ display:none; } }
+
+/* Visit / return chips reused across the page */
+.chip{
+  display:inline-flex; align-items:center; gap:.4rem;
+  font-family:var(--font-mono); font-size:.72rem; font-weight:600; letter-spacing:.04em;
+  padding:.18rem .6rem; border-radius:999px;
+}
+.chip::before{ content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+.chip-visit{ color:var(--visit); background:var(--visit-soft); }
+.chip-return{ color:var(--return); background:var(--return-soft); }
+
+/* ============================================================
+   Sections
+   ============================================================ */
+section{ padding:3.4rem 0; scroll-margin-top:4.5rem; }
+section + section{ border-top:1px solid var(--line-soft); }
+.eyebrow{
+  font-family:var(--font-mono); font-size:.74rem; font-weight:600;
+  letter-spacing:.18em; text-transform:uppercase; color:var(--faint); margin-bottom:.7rem;
+}
+h2{
+  font-family:var(--font-display); font-weight:600;
+  font-size:clamp(1.35rem, 2.6vw, 1.85rem); letter-spacing:-.01em; margin-bottom:1rem;
+}
+h3{ font-family:var(--font-display); font-weight:600; font-size:1.08rem; margin-bottom:.5rem; }
+p + p{ margin-top:.9rem; }
+.lede{ font-size:1.1rem; }
+em.term{ font-style:normal; font-weight:600; }
+
+.figure{
+  background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+  padding:1rem; box-shadow:var(--shadow); margin:1.6rem 0;
+}
+.figure img{ border-radius:8px; margin-inline:auto; }
+.figcap{ margin-top:.8rem; font-size:.9rem; color:var(--muted); line-height:1.55; }
+.figcap b{ color:var(--ink); }
+
+/* Method cards */
+.method-grid{ display:grid; grid-template-columns:1fr 1fr; gap:1.1rem; margin-top:1.4rem; }
+@media (max-width:820px){ .method-grid{ grid-template-columns:1fr; } }
+.method-card{
+  background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+  padding:1.35rem 1.35rem 1.2rem; box-shadow:var(--shadow);
+}
+.method-card .tag{
+  font-family:var(--font-mono); font-size:.72rem; font-weight:600; letter-spacing:.1em;
+  color:var(--visit); margin-bottom:.45rem;
+}
+.method-card p{ font-size:.97rem; color:var(--muted); }
+.method-card p b{ color:var(--ink); }
+.formula{
+  margin-top:.9rem; padding:.7rem .9rem; border-radius:8px;
+  background:var(--paper); border:1px solid var(--line-soft);
+  font-family:var(--font-mono); font-size:.84rem; color:var(--ink);
+  overflow-x:auto; white-space:nowrap;
+}
+.formula i{ font-style:italic; }
+
+.mini-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-top:1.1rem; }
+@media (max-width:820px){ .mini-grid{ grid-template-columns:1fr; } }
+.mini{
+  border:1px dashed var(--line); border-radius:10px; padding: .9rem 1rem; background:var(--card);
+}
+.mini h4{ font-family:var(--font-display); font-size:.9rem; font-weight:600; margin-bottom:.25rem; }
+.mini p{ font-size:.88rem; color:var(--muted); line-height:1.5; }
+
+/* Benchmark definition list */
+.bench{ display:grid; grid-template-columns:1fr 1fr; gap:1.1rem; margin-top:1.3rem; }
+@media (max-width:820px){ .bench{ grid-template-columns:1fr; } }
+.bench-card{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:1.25rem 1.35rem; box-shadow:var(--shadow); }
+.bench-card .num{ font-family:var(--font-display); font-weight:700; font-size:1.6rem; }
+.bench-card .num span{ font-size:.95rem; font-weight:500; color:var(--muted); }
+.bench-card p{ font-size:.95rem; color:var(--muted); margin-top:.4rem; }
+
+/* ============================================================
+   Video placeholders  (auto-load from static/videos/)
+   ============================================================ */
+.video-grid{ display:grid; grid-template-columns:1fr 1fr; gap:1.1rem; }
+.video-grid.single{ grid-template-columns:1fr; }
+@media (max-width:820px){ .video-grid{ grid-template-columns:1fr; } }
+
+.video-slot{
+  position:relative; aspect-ratio:16/9; border-radius:var(--radius); overflow:hidden;
+  border:1.5px dashed var(--line); background:
+    repeating-linear-gradient(-45deg, #FFFFFF 0 14px, #F7F9FB 14px 28px);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:.5rem; text-align:center; padding:1rem; color:var(--muted);
+}
+.video-slot.has-video{ border-style:solid; padding:0; display:block; background:#000; }
+.video-slot video{ width:100%; height:100%; object-fit:contain; display:block; }
+.video-slot .icon{ width:34px; height:34px; color:var(--faint); }
+.video-slot .slot-label{ font-family:var(--font-display); font-weight:600; font-size:.95rem; color:var(--ink); }
+.video-slot .slot-path{ font-family:var(--font-mono); font-size:.76rem; color:var(--faint); word-break:break-all; }
+.video-cap{ margin-top:.55rem; font-size:.88rem; color:var(--muted); }
+.video-cap .chip{ vertical-align:1px; margin-right:.25rem; }
+.subhead{
+  display:flex; align-items:baseline; gap:.7rem; margin:2rem 0 .9rem;
+}
+.subhead h3{ margin:0; }
+.subhead .mono{ font-family:var(--font-mono); font-size:.76rem; color:var(--faint); }
+
+/* Split-figure + rollout-video pairs (Results · Comparisons): figure on top, video below (each full width) */
+.pair{ margin-bottom:1.9rem; }
+.pair figure{ margin:0 0 .55rem; }
+.pair img{ width:100%; border-radius:10px; box-shadow:var(--shadow); }
+
+/* ============================================================
+   Tables
+   ============================================================ */
+.table-scroll{ overflow-x:auto; background:var(--card); border:1px solid var(--line);
+  border-radius:var(--radius); box-shadow:var(--shadow); margin:1.2rem 0; }
+table{ border-collapse:collapse; width:100%; min-width:820px; font-size:.85rem; }
+caption{
+  caption-side:top; text-align:left; padding:1rem 1.1rem .4rem;
+  font-family:var(--font-display); font-weight:600; font-size:.95rem; color:var(--ink);
+}
+caption span{ display:block; font-family:var(--font-body); font-weight:400; font-size:.82rem; color:var(--muted); margin-top:.15rem; }
+th, td{ padding:.5rem .7rem; text-align:center; white-space:nowrap; }
+thead th{ font-family:var(--font-body); font-weight:600; font-size:.78rem; color:var(--muted); border-bottom:1px solid var(--line); }
+thead tr.groups th{ border-bottom:1px solid var(--line-soft); font-family:var(--font-mono); font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; }
+tbody td{ font-family:var(--font-mono); font-size:.82rem; border-bottom:1px solid var(--line-soft); }
+tbody tr:last-child td{ border-bottom:none; }
+td.method, th.method{ text-align:left; font-family:var(--font-body); white-space:nowrap; }
+td b{ font-weight:600; }
+tr.ours td{ background:var(--ours-tint); font-weight:500; }
+tr.ours td.method{ font-weight:600; }
+
+/* BibTeX */
+.bibtex{
+  position:relative; background:#14161C; color:#E7EAF0; border-radius:var(--radius);
+  padding:1.3rem 1.4rem; font-family:var(--font-mono); font-size:.82rem; line-height:1.6;
+  overflow-x:auto; box-shadow:var(--shadow);
+}
+.copy-btn{
+  position:absolute; top:.8rem; right:.8rem;
+  font-family:var(--font-display); font-size:.76rem; font-weight:600;
+  background:#2A2E38; color:#E7EAF0; border:1px solid #3A3F4C; border-radius:8px;
+  padding:.35rem .7rem; cursor:pointer;
+}
+.copy-btn:hover{ background:#343946; }
+
+footer{ padding:2.6rem 0 3.2rem; color:var(--faint); font-size:.85rem; text-align:center; border-top:1px solid var(--line-soft); }
+footer a{ color:var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ Top bar ═══════════════════════ -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top" aria-label="Back to top">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 22 C2 14 10 5 18 6 C27 7 30 15 25 21 C21 26 13 27 10 23" fill="none" stroke="#2456E0" stroke-width="3" stroke-linecap="round"/><circle cx="8" cy="22" r="3.4" fill="#2456E0"/><circle cx="11" cy="24.5" r="3.4" fill="#E03B3B"/></svg>
+      Revisit-Consistent Generative Rendering
+    </a>
+    <nav class="topnav" aria-label="Sections">
+      <a href="#problem">Problem</a>
+      <a href="#method">Method</a>
+      <a href="#videos">Comparisons</a>
+      <a href="#engine">Game Engine</a>
+      <a href="#bibtex">BibTeX</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ═══════════════════════ Hero ═══════════════════════ -->
+<main id="top">
+<div class="hero wrap-wide">
+  <h1>Closing the Loop: <span class="thin">Training-Free Revisit Consistency for Autoregressive Generative Rendering</span></h1>
+
+  <p class="authors">Wenchao Ma<sup>1,2</sup>, Changran Liu<sup>1</sup>, Haomiao Jiang<sup>1</sup>, &amp; Sharon X. Huang<sup>2</sup></p>
+  <p class="venue"><sup>1</sup>Roblox&emsp;&emsp;<sup>2</sup>The Pennsylvania State University</p>
+
+  <div class="btn-row">
+    <!-- Point these hrefs at your PDF / arXiv / repo / video once available. -->
+    <a class="btn btn-solid" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Paper</a>
+    <a class="btn btn-ghost" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v13"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>arXiv</a>
+    <a class="btn btn-ghost" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>Code</a>  </div>
+</div>
+
+<!-- Signature: the loop-closure trajectory, drawn as the page's thesis -->
+<div class="loop-figure" role="img" aria-label="A camera trajectory leaves a viewpoint (first visit, blue), loops through the scene beyond the KV-cache window, and returns to nearly the same viewpoint (return, red). Our method retrieves the first-visit chunk back into the cache.">
+  <svg viewBox="0 0 1000 250" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L8,4 L0,8 z" fill="#8A93A3"/>
+      </marker>
+    </defs>
+
+    <!-- full trajectory (dashed): what has been generated, then forgotten -->
+    <path id="traj" d="M175 158 C 230 60, 430 26, 590 44 C 760 63, 900 118, 878 176 C 856 234, 630 232, 470 218 C 350 208, 240 200, 208 182"
+          stroke="#C6CDD8" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round" pathLength="100"/>
+
+    <!-- recent KV-cache window: the only part a sliding window still remembers -->
+    <path d="M175 158 C 230 60, 430 26, 590 44 C 760 63, 900 118, 878 176 C 856 234, 630 232, 470 218 C 350 208, 240 200, 208 182"
+          stroke="#171A21" stroke-width="4" pathLength="100" stroke-dasharray="14 86" stroke-dashoffset="14" stroke-linecap="round"/>
+    <text x="368" y="248" font-family="IBM Plex Mono, monospace" font-size="12.5" fill="#59616F">recent KV-cache window</text>
+    <path d="M412 234 C 404 226, 398 219, 392 212" stroke="#8A93A3" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+    <!-- loop-closure retrieval arc -->
+    <path d="M206 170 C 118 132, 106 58, 166 136" stroke="#2456E0" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#arrow)" opacity=".85"/>
+    <text x="14" y="44" font-family="IBM Plex Mono, monospace" font-size="12.5" fill="#2456E0">pose-retrieved</text>
+    <text x="14" y="61" font-family="IBM Plex Mono, monospace" font-size="12.5" fill="#2456E0">loop-closure memory</text>
+
+    <!-- first visit -->
+    <circle cx="175" cy="158" r="9" fill="#2456E0"/>
+    <circle cx="175" cy="158" r="15" fill="none" stroke="#2456E0" stroke-opacity=".3" stroke-width="2"/>
+    <text x="36" y="163" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#2456E0">first visit · t₁</text>
+
+    <!-- return -->
+    <circle cx="208" cy="182" r="9" fill="#E03B3B"/>
+    <circle cx="208" cy="182" r="15" fill="none" stroke="#E03B3B" stroke-opacity=".3" stroke-width="2"/>
+    <text x="232" y="180" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#E03B3B">return · t₂</text>
+
+    <!-- traveling camera dot -->
+    <g class="traveler">
+      <circle r="5.5" fill="#59616F">
+        <animateMotion dur="16s" repeatCount="indefinite" rotate="none">
+          <mpath href="#traj"/>
+        </animateMotion>
+      </circle>
+    </g>
+  </svg>
+  <p class="loop-caption">An autoregressive generative rendering model streams a world chunk by chunk — and forgets it just as fast. By the time the camera returns, the first visit has already left the bounded KV cache, so the model repaints the place from scratch. We put the evicted chunk back and tell attention exactly where to look inside it.</p>
+</div>
+
+<!-- ═══════════════════════ Teaser ═══════════════════════ -->
+<section id="teaser">
+  <div class="wrap">
+    <div class="eyebrow">TL;DR</div>
+    <h2>Same depth in, same world out — even after a long detour</h2>
+    <p class="lede">Conditioned on depth streamed from a 3D engine, our method re-renders the <em class="term">same structures</em> when the camera comes back, far beyond the KV-cache horizon — with <em class="term">no post-training</em> of the video model. It exploits only the correspondences the engine already provides: camera poses select <em>what</em> to remember, depth reprojection steers <em>where</em> to attend.</p>
+  </div>
+  <div class="wrap-wide">
+    <figure class="figure">
+      <img src="static/images/teaser.png" alt="Teaser: pairs of first-visit and return frames. Self-Forcing changes the scene on return; our method re-renders the same structures." width="1144">
+      <figcaption class="figcap"><b>Revisit-consistent autoregressive generative rendering.</b> Each pair of rows shows one revisit clip: the generator renders a viewpoint at the <span class="chip chip-visit">first visit</span> and again on <span class="chip chip-return">return</span>, far beyond its bounded KV-cache horizon. Self-Forcing invents a different appearance; ours re-renders the same structures.</figcaption>
+    </figure>
+
+    <!-- ▶ Teaser videos, one per line (auto-load). Columns: Reference | Depth | Self-Forcing | Ours -->
+    <div style="margin-bottom:1.4rem">
+      <div class="video-slot" data-video="static/videos/teaser_castle.mp4" style="aspect-ratio:1738/304">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Castle</span>
+        <span class="slot-path">static/videos/teaser_castle.mp4</span>
+      </div>
+      <p class="video-cap">Castle &mdash; Reference &middot; Depth &middot; Self-Forcing &middot; Ours. On return, Self-Forcing drifts; ours re-renders the same structures.</p>
+    </div>
+    <div>
+      <div class="video-slot" data-video="static/videos/teaser_plaza.mp4" style="aspect-ratio:1738/304">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Plaza</span>
+        <span class="slot-path">static/videos/teaser_plaza.mp4</span>
+      </div>
+      <p class="video-cap">Plaza &mdash; Reference &middot; Depth &middot; Self-Forcing &middot; Ours. Untextured blockout geometry, dressed consistently across the loop.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ Abstract ═══════════════════════ -->
+<section id="abstract">
+  <div class="wrap">
+    <div class="eyebrow">Abstract</div>
+    <h2>Abstract</h2>
+    <p>Recent conditional video generation models have shown promising potential to transform 3D engine renderings, such as depth maps and untextured geometry, into photorealistic videos for gaming and immersive content creation. These applications require long-horizon auto-regressive generation that continuously synthesizes new frames while preserving a persistent 3D world. Auto-regressive generators synthesize video chunk by chunk with a bounded KV cache, so when the camera revisits a location after its context has been evicted, the model often regenerates inconsistent appearance, even though the conditioning renderings (e.g., depth) remain perfectly aligned with the underlying geometry.</p>
+    <p>We address this revisit inconsistency without any post-training by exploiting correspondences the 3D engine already provides: <em class="term">temporal correspondence</em> retrieves pose-matched historical latent chunks into the KV cache as loop-closure memory, while <em class="term">spatial correspondence</em> from camera pose and depth reprojection biases token-level attention toward geometrically corresponding regions of the retrieved chunks. We demonstrate our method on loop-closure trajectories mined from the TartanAir and TartanGround datasets to mirror complicated real-world application scenarios, where it outperforms existing training-free baselines on revisit consistency without losing overall video quality.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════ Problem ═══════════════════════ -->
+<section id="problem">
+  <div class="wrap">
+    <div class="eyebrow">Problem</div>
+    <h2>Bounded memory makes generators forget the world they built</h2>
+    <p>Streaming generators keep memory and per-chunk compute constant with a sliding-window KV cache — which means every chunk is eventually evicted. Under a plain sliding window, the chunk depicting a revisited location is long gone when the camera returns. Adding a fixed attention sink (à la StreamingLLM) preserves the <em>first</em> chunk and stabilizes global appearance, but the first chunk generally is not the revisited view, so it still cannot anchor a loop closure. In both cases the model must repaint the location from scratch and may produce different textures, colors, or structures — even though the conditioning depth and camera trajectory are perfectly consistent, since they originate from the same underlying 3D geometry. We call this failure <em class="term">revisit inconsistency</em>.</p>
+  </div>
+  <div class="wrap-wide">
+    <figure class="figure">
+      <img src="static/images/kv_compare.png" alt="Diagram of KV-cache strategies: sliding window forgets the revisited chunk; attention sink keeps only the first chunk; ours retrieves the pose-matched chunk and applies a correspondence-guided attention bias." width="1188" loading="lazy">
+      <figcaption class="figcap"><b>KV-cache strategies under camera revisits.</b> (a) Naive sliding-window caching and (b) an attention sink both forget chunks from previously visited viewpoints. (c) Ours retrieves the pose-matched historical chunk as an anchor in the KV cache and applies a spatial correspondence-guided attention bias linking current-frame tokens to corresponding regions of the retrieved frame.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ═══════════════════════ Method ═══════════════════════ -->
+<section id="method">
+  <div class="wrap">
+    <div class="eyebrow">Method</div>
+    <h2>Two inference-time mechanisms on a frozen generator</h2>
+    <p>We build on a depth-conditioned <em class="term">Causal Wan-VACE</em> student distilled with Self-Forcing, and change nothing about its weights. The 3D engine already knows where the camera is and how far every pixel is — we simply hand that knowledge to the cache and to attention.</p>
+  </div>
+  <div class="wrap-wide">
+    <figure class="figure">
+      <img src="static/images/method_detail.png" alt="Method overview: (a) pose-retrieved loop-closure memory reinstates the evicted chunk; (b) each query token is reprojected into the retrieved view via metric depth, and a Gaussian bias at the predicted correspondence is added to the attention logits." width="1166" loading="lazy">
+      <figcaption class="figcap"><b>(a)</b> When the current pose (<span class="chip chip-return">t₂</span>) returns near a previously generated viewpoint (<span class="chip chip-visit">t₁</span>), pose-based retrieval reinstates the evicted chunk into the bounded KV cache. <b>(b)</b> Each query token is reprojected into the retrieved view via metric depth and relative pose, and a Gaussian bias at the predicted correspondence is added to the attention logits — no cached features are warped.</figcaption>
+    </figure>
+
+    <div class="method-grid">
+      <div class="method-card">
+        <div class="tag">MECHANISM 1 · WHAT THE MODEL CAN SEE</div>
+        <h3>Pose-retrieved loop-closure memory</h3>
+        <p>The clean-cache budget is split into a persistent <b>anchor</b> (first chunk), one <b>retrieved</b> slot, and a <b>recent window</b>. Evicted latents and their poses are kept outside the attention cache, so any historical chunk stays retrievable. At each step we reinstate the admissible candidate closest in pose to the current chunk — gated by a normalized return distance, a viewing-direction agreement, and a minimum temporal gap, so long-range memory is injected only at genuine revisits. If no candidate qualifies, the slot simply extends the recent window.</p>      </div>
+      <div class="method-card">
+        <div class="tag">MECHANISM 2 · WHERE THE MODEL LOOKS</div>
+        <h3>Geometric correspondence as an attention prior</h3>
+        <p>Reinstating a chunk restores access to the earlier appearance, but attention must still match tokens across a large viewpoint change. Since the correspondence is known, we lift each query token to 3D with its metric depth, reproject it into the retrieved view, and add a <b>Gaussian suppression bias</b> to the retrieved-key logits around the predicted match — after an occlusion-aware visibility test. The bias narrows <i>where</i> the model looks; the learned attention still decides <i>what</i> to copy.</p>      </div>
+    </div>
+
+    <div class="mini-grid">
+      <div class="mini"><h4>Logits only</h4><p>Cached keys, values, and latents are never warped or blended — resampling under imperfect poses would inject blur straight into the content path.</p></div>
+      <div class="mini"><h4>Retrieved keys only</h4><p>The bias touches only the pose-retrieved chunk's key columns in the main branch; the recent window, anchor, and control branch keep ordinary attention.</p></div>
+      <div class="mini"><h4>Exact fallback</h4><p>Queries with an undefined, off-grid, or occluded correspondence receive a zero bias and reduce exactly to standard attention.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ Video comparisons ═══════════════════════ -->
+<section id="videos">
+  <div class="wrap">
+    <div class="eyebrow">Results · Comparisons</div>
+    <h2>Video comparisons</h2>
+    <p>All methods share the same Causal Wan-VACE base model, depth control, prompts, random seeds, and KV-cache size. For each scene we pair the annotated qualitative figure (<span class="chip chip-visit">first visit</span> / <span class="chip chip-return">return</span>; red boxes mark the same region) with its full rollout video beside it. Both share the same columns — Reference · Depth · Self-Forcing · Deep Forcing · Infinity-RoPE · MemRoPE · Ours. Watch the return: baselines regenerate altered structures, ours re-renders what was there.</p>
+  </div>
+  <div class="wrap-wide">
+    <!-- One row per scene: split qualitative-figure strip (left) + full rollout video (right). Videos auto-load. -->
+    <div class="pair">
+      <figure><img src="static/images/strip_fantasy.png" alt="Fantasy: first visit / return across all methods; red boxes mark the same region." loading="lazy"></figure>
+      <div><div class="video-slot" data-video="static/videos/cmp_fantasy.mp4" style="aspect-ratio:2466/256">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Rollout</span><span class="slot-path">static/videos/cmp_fantasy.mp4</span>
+      </div></div>
+    </div>
+
+    <div class="pair">
+      <figure><img src="static/images/strip_retrooffice.png" alt="RetroOffice: first visit / return across all methods; red boxes mark the same region." loading="lazy"></figure>
+      <div><div class="video-slot" data-video="static/videos/cmp_retrooffice.mp4" style="aspect-ratio:2466/256">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Rollout</span><span class="slot-path">static/videos/cmp_retrooffice.mp4</span>
+      </div></div>
+    </div>
+
+    <div class="pair">
+      <figure><img src="static/images/strip_modularneighborhood.png" alt="ModularNeighborhood: first visit / return across all methods; red boxes mark the same region." loading="lazy"></figure>
+      <div><div class="video-slot" data-video="static/videos/cmp_modularneighborhood.mp4" style="aspect-ratio:2466/256">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Rollout</span><span class="slot-path">static/videos/cmp_modularneighborhood.mp4</span>
+      </div></div>
+    </div>
+
+    <div class="pair">
+      <figure><img src="static/images/strip_abandonedfactory.png" alt="AbandonedFactory: first visit / return across all methods; red boxes mark the same region." loading="lazy"></figure>
+      <div><div class="video-slot" data-video="static/videos/cmp_abandonedfactory.mp4" style="aspect-ratio:2466/256">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Rollout</span><span class="slot-path">static/videos/cmp_abandonedfactory.mp4</span>
+      </div></div>
+    </div>
+
+    <div class="pair">
+      <figure><img src="static/images/strip_soulcity.png" alt="SoulCity: first visit / return across all methods; red boxes mark the same region." loading="lazy"></figure>
+      <div><div class="video-slot" data-video="static/videos/cmp_soulcity.mp4" style="aspect-ratio:2466/256">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Rollout</span><span class="slot-path">static/videos/cmp_soulcity.mp4</span>
+      </div></div>
+    </div>
+
+    <div class="pair">
+      <figure><img src="static/images/strip_rome.png" alt="Rome: first visit / return across all methods; red boxes mark the same region." loading="lazy"></figure>
+      <div><div class="video-slot" data-video="static/videos/cmp_rome.mp4" style="aspect-ratio:2466/256">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Rollout</span><span class="slot-path">static/videos/cmp_rome.mp4</span>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ Game engine ═══════════════════════ -->
+<section id="engine">
+  <div class="wrap">
+    <div class="eyebrow">Application</div>
+    <h2>Plugged into a live game engine</h2>
+    <p>We integrate the approach with an in-house game engine that streams exactly the annotations our setup assumes — camera poses and metric depth — directly to the generator. On loop-closure camera paths, the generator must dress a castle with complex architecture and a scene of untextured geometric primitives in plausible appearance. Baselines regenerate altered structures on return (e.g., an added dome); ours re-renders the same structures at both visits.</p>
+  </div>
+  <div class="wrap-wide">
+    <figure class="figure">
+      <img src="static/images/fig6.jpg" alt="Game-engine integration: on loop-closure paths, baselines alter structures on return while our method re-renders the same structures." width="1144" loading="lazy">
+      <figcaption class="figcap"><b>Integration with an in-house game engine</b> on loop-closure paths (<span class="chip chip-visit">first visit</span> / <span class="chip chip-return">return</span>). On return, baselines alter structures; ours re-renders the same structures.</figcaption>
+    </figure>
+
+    <!-- ▶ Engine videos, one per line (auto-load), same 7-column format as the figure. -->
+    <div style="margin-bottom:1.4rem">
+      <div class="video-slot" data-video="static/videos/game_engine_castle.mp4" style="aspect-ratio:2466/256">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Live engine — castle</span>
+        <span class="slot-path">static/videos/game_engine_castle.mp4</span>
+      </div>
+      <p class="video-cap">Castle: engine-streamed depth &amp; camera poses along a loop-closure path. Columns: Reference &middot; Depth &middot; Self-Forcing &middot; Deep Forcing &middot; Infinity-RoPE &middot; MemRoPE &middot; Ours.</p>
+    </div>
+    <div>
+      <div class="video-slot" data-video="static/videos/game_engine_primitives.mp4" style="aspect-ratio:2466/256">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <span class="slot-label">Live engine — untextured primitives</span>
+        <span class="slot-path">static/videos/game_engine_primitives.mp4</span>
+      </div>
+      <p class="video-cap">Untextured primitives: the generator invents appearance for bare geometry &mdash; and keeps its invention on return.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ BibTeX ═══════════════════════ -->
+<section id="bibtex">
+  <div class="wrap">
+    <div class="eyebrow">Citation</div>
+    <h2>BibTeX</h2>
+    <div class="bibtex">
+      <button class="copy-btn" id="copyBib" type="button">Copy</button>
+<pre id="bibText">@article{ma2026closing,
+  title   = {Closing the Loop: Training-Free Revisit Consistency for
+             Autoregressive Generative Rendering},
+  author  = {Ma, Wenchao and Liu, Changran and Jiang, Haomiao and Huang, Sharon X.},
+  journal = {arXiv preprint arXiv:XXXX.XXXXX},
+  year    = {2026}
+}</pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>&copy; 2026 Wenchao Ma, Changran Liu, Haomiao Jiang, Sharon X. Huang &middot; Roblox &amp; The Pennsylvania State University.</p>
+  </div>
+</footer>
+
+<script>
+/* Auto-load videos: each .video-slot[data-video] tries its file;
+   if the file exists, the placeholder is replaced by a looping player. */
+document.querySelectorAll('.video-slot[data-video]').forEach(function (slot) {
+  var v = document.createElement('video');
+  v.muted = true; v.loop = true; v.autoplay = true; v.controls = true;
+  v.playsInline = true; v.preload = 'metadata';
+  v.addEventListener('loadeddata', function () {
+    slot.classList.add('has-video');
+    slot.innerHTML = '';
+    slot.appendChild(v);
+    v.play().catch(function () {});
+  });
+  v.src = slot.dataset.video;
+});
+
+/* Copy BibTeX */
+var copyBtn = document.getElementById('copyBib');
+if (copyBtn) {
+  copyBtn.addEventListener('click', function () {
+    navigator.clipboard.writeText(document.getElementById('bibText').textContent).then(function () {
+      copyBtn.textContent = 'Copied ✓';
+      setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1600);
+    });
+  });
+}
+</script>
+</body>
+</html>
