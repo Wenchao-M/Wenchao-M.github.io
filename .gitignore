@@ -1,3 +1,10 @@
 # macOS
 .DS_Store
 **/.DS_Store
+
+# Local slide-deck workspace — not part of the published site.
+# Delete this line if you want the deck tracked in git.
+slides/
+
+# Local site archives (too large for GitHub's 100 MB file limit).
+*.zip
