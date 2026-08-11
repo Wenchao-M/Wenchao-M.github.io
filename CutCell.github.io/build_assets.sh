@@ -3,11 +3,18 @@
 # Requires macOS built-ins only: qlmanage (PDF rasterization), sips, avconvert.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-FIG="$ROOT/Geodesic_Cut_Cell_Skinning_SIGGRAPH_ASIA/figures"
-OUT="$ROOT/project-page/static/images"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+# The LaTeX sources live outside this website repo. Override with FIG=/path/to/figures.
+FIG="${FIG:-$HERE/../../cutcell/Geodesic_Cut_Cell_Skinning_SIGGRAPH_ASIA/figures}"
+OUT="$HERE/static/images"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+
+if [ ! -d "$FIG" ]; then
+  echo "figure source not found: $FIG" >&2
+  echo "re-run as:  FIG=/path/to/figures $0" >&2
+  exit 1
+fi
 
 mkdir -p "$OUT"
 

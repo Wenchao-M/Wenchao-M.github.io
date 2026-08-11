@@ -7,7 +7,7 @@ identically offline.
 ## Preview locally
 
 ```bash
-cd project-page
+cd CutCell.github.io
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
@@ -18,7 +18,7 @@ button falls back to selecting the BibTeX text instead of copying it.
 ## Layout
 
 ```
-project-page/
+CutCell.github.io/
 ├── index.html            # all page content
 ├── build_assets.sh       # regenerates static/images from the LaTeX figures
 └── static/
@@ -56,7 +56,10 @@ Each item below is marked with a `TODO` comment at the relevant place in `index.
 - **Venue badge.** A `.venue` element is commented out just above the title. Uncomment and fill
   it in once the venue is confirmed.
 - ~~**`og:url`.**~~ Done — the page is published at
-  <https://wenchao-m.github.io/cut-cell-project-page/>, and `og:url`, `og:image`,
+  <https://wenchao-m.github.io/CutCell.github.io/>, and `og:url`, `og:image`,
   `twitter:image`, plus a `canonical` link now use that absolute base.
-- **Author links.** Names are plain text; wrap them in `<a>` tags to link homepages.
+- ~~**Author links.**~~ Done — every name links out. Personal sites where they exist
+  (Wenchao Ma, Yizhak Ben-Shabat, Sharon X. Huang, Hsueh-Ti Derek Liu); LinkedIn for the
+  three without one (Surya Dwarakanath, Dario Kneubühler, Haomiao Jiang). Swap in personal
+  pages as they appear.
 - **BibTeX.** Currently title, authors, and year only. Add the venue fields once known.
