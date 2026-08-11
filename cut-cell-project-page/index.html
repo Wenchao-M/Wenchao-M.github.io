@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Geodesic Cut-Cell Prior for Neural Skinning</title>
+<meta name="description" content="Cut-cell skinning is a geometric prior designed to augment data-driven skinning weight generation, using a fast graph-based approximation of volumetric geodesic distances.">
+
+<link rel="canonical" href="https://wenchao-m.github.io/cut-cell-project-page/">
+<meta property="og:url" content="https://wenchao-m.github.io/cut-cell-project-page/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="A Geodesic Cut-Cell Prior for Neural Skinning">
+<meta property="og:description" content="A geometric prior for data-driven skinning weight generation, built on a fast graph-based approximation of volumetric geodesic distances.">
+<meta property="og:image" content="https://wenchao-m.github.io/cut-cell-project-page/static/images/teaser.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A Geodesic Cut-Cell Prior for Neural Skinning">
+<meta name="twitter:description" content="A geometric prior for data-driven skinning weight generation, built on a fast graph-based approximation of volumetric geodesic distances.">
+<meta name="twitter:image" content="https://wenchao-m.github.io/cut-cell-project-page/static/images/teaser.jpg">
+
+<link rel="icon" href="static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<a class="skip-link" href="#abstract">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="topbar-brand" href="#top">Cut-Cell Skinning</a>
+    <nav class="topbar-nav" aria-label="Section navigation">
+      <a href="#abstract">Abstract</a>
+      <a href="#video">Video</a>
+      <a href="#method">Method</a>
+      <a href="#speed">Speed</a>
+      <a href="#results">Results</a>
+      <a href="#robustness">Robustness</a>
+      <a href="#bibtex">BibTeX</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============================= HERO ============================= -->
+  <section class="hero">
+    <div class="wrap wrap-content">
+      <!-- TODO: uncomment and fill in once the venue is confirmed.
+      <p class="venue">SIGGRAPH Asia 2026</p>
+      -->
+      <h1 class="title">A Geodesic Cut-Cell Prior<br>for Neural Skinning</h1>
+
+      <!-- TODO: wrap each name in <a href="..."> once author homepages are available. -->
+      <ul class="authors">
+        <li><span class="author">Wenchao Ma</span><sup>1,&#42;</sup></li>
+        <li><span class="author">Surya Dwarakanath</span><sup>2</sup></li>
+        <li><span class="author">Yizhak Ben-Shabat</span><sup>2</sup></li>
+        <li><span class="author">Dario Kneub&uuml;hler</span><sup>2</sup></li>
+        <li><span class="author">Haomiao Jiang</span><sup>2</sup></li>
+        <li><span class="author">Sharon X. Huang</span><sup>1</sup></li>
+        <li><span class="author">Hsueh-Ti Derek Liu</span><sup>2</sup></li>
+      </ul>
+
+      <ul class="affiliations">
+        <li><sup>1</sup>Penn State University</li>
+        <li><sup>2</sup>Roblox</li>
+      </ul>
+      <p class="footnote"><sup>&#42;</sup>Work partially completed during an internship at Roblox.</p>
+
+      <!-- TODO: set the arXiv href and drop `is-disabled` once the preprint is live. -->
+      <div class="actions">
+        <a class="btn is-disabled" href="#" aria-disabled="true">
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 1.6H4.2a1.6 1.6 0 0 0-1.6 1.6v9.6a1.6 1.6 0 0 0 1.6 1.6h7.6a1.6 1.6 0 0 0 1.6-1.6V5.6z"/><path d="M9.4 1.6v4h4"/><path d="M5.6 8.8h4.8M5.6 11.2h3.2"/></svg>
+          </span> arXiv <span class="btn-tag">soon</span>
+        </a>
+        <a class="btn" href="#video">
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.3a.6.6 0 0 1 .93-.5l6.7 4.7a.6.6 0 0 1 0 1l-6.7 4.7a.6.6 0 0 1-.93-.5z"/></svg>
+          </span> Video
+        </a>
+        <a class="btn" href="#bibtex">
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M3.1 9.3c0-2.7 1.5-4.7 4.1-5.7l.5 1.2c-1.6.7-2.5 1.7-2.7 3h.6c1.1 0 2 .9 2 2v.8c0 1.1-.9 2-2 2h-.5c-1.1 0-2-.9-2-2z"/><path d="M9.4 9.3c0-2.7 1.5-4.7 4.1-5.7l.5 1.2c-1.6.7-2.5 1.7-2.7 3h.6c1.1 0 2 .9 2 2v.8c0 1.1-.9 2-2 2h-.5c-1.1 0-2-.9-2-2z"/></svg>
+          </span> BibTeX
+        </a>
+      </div>
+
+      <figure class="figure figure-teaser">
+        <img src="static/images/teaser.jpg" width="2000" height="989"
+             alt="A crowd of stylized characters — knights, creatures, a sea serpent, a plant-like being — each shaded with smoothly varying rainbow colors that visualize per-vertex skinning weights.">
+        <figcaption>A diverse set of skinning weight predictions produced by a neural skinning method augmented with our <em>geodesic cut-cell prior</em>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============================= ABSTRACT ============================= -->
+  <section id="abstract" class="section">
+    <div class="wrap wrap-content">
+      <h2 class="section-title">Abstract</h2>
+      <div class="prose lead">
+        <p>We introduce <em>cut-cell skinning</em>, a geometric prior designed to augment data-driven skinning weight generation. While data-driven methods show promise in producing high-quality skinning weights, they often lack the generalizability of classic geometric approaches. To bridge this gap, we propose a geometric prior that can be robustly computed for in-the-wild meshes and is efficient for large-scale machine learning workflows. The key idea of our cut-cell skinning is a fast graph-based approximation of the volumetric geodesics distances, motivated by their importance in classic skinning weight computation. Our method achieves orders of magnitude speedup compared to optimization-based solvers and remains resilient to topological artifacts common in cage- or voxel-based alternatives. We demonstrate the efficacy of the cut-cell skinning prior by integrating it into recent neural skinning models, showing consistent improvements across existing methods and achieving state-of-the-art results.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================= VIDEO ============================= -->
+  <section id="video" class="section section-alt">
+    <div class="wrap wrap-content">
+      <h2 class="section-title">Video</h2>
+      <div class="prose">
+        <p>Each clip plays one motion three ways: the baseline, the same model augmented with our cut-cell prior, and the artist-authored ground truth, annotated with their <span class="sym">L1</span> and deformation errors. Comparisons cover Puppeteer, UniRig, and RigNet.</p>
+      </div>
+      <div class="video-frame">
+        <video controls preload="none" playsinline
+               poster="static/images/video_poster.jpg"
+               width="1280" height="720">
+          <source src="static/videos/results.mp4" type="video/mp4">
+          Your browser does not support the video tag.
+          <a href="static/videos/results.mp4">Download the video</a> instead.
+        </video>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================= METHOD ============================= -->
+  <section id="method" class="section">
+    <div class="wrap wrap-content">
+      <h2 class="section-title">Method</h2>
+
+      <div class="prose">
+        <p>Automated geometric methods compute skinning weights by solving constrained optimization problems. They generalize well, but often fail to capture the semantic nuances required to articulate characters with material heterogeneity. Machine learning alternatives capture those semantics, yet struggle to generalize. Can a geometric method instead be integrated as an inductive bias that guides data-driven inference?</p>
+      </div>
+
+      <figure class="figure">
+        <img src="static/images/motivation.png" width="1700" height="477" loading="lazy"
+             alt="Three copies of a muscular creature with a rocky forearm. Bounded biharmonic weights bleed across the rock boundary, our result matches the crisp boundary of the ground truth.">
+        <figcaption>Artist-created weights respect the semantics of the geometry, such as the rocky lower arm. Pure geometric methods (left) have no semantic awareness. Our approach (middle) combines data-driven learning with a robust geometric prior.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p>Geometric methods are also expensive. Volumetric meshing and optimization-based solvers take minutes to hours per mesh, which is intractable for large-scale datasets.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="static/images/vs_volumetric_meshing.png" width="1700" height="553" loading="lazy"
+             alt="Three volumetric discretizations of the same character: a tetrahedral mesh from fTetWild, a cut-cell mesh from Mandoline, and our cut-cell graph.">
+        <figcaption>Tetrahedral meshes (fTetWild, left) and cut-cell meshes (Mandoline, middle) are high-quality volumetric representations, but their construction cost makes them impractical for large-scale datasets.</figcaption>
+      </figure>
+
+      <figure class="figure">
+        <img src="static/images/runtime_geodesics.png" width="1700" height="398" loading="lazy"
+             alt="Three weight visualizations of the same creature labeled bounded biharmonic weights at 3659 seconds, quasi-harmonic weights at 46 seconds, and ours at 0.4 seconds.">
+        <figcaption>Runtime for skinning prior computation, excluding meshing and graph construction. Optimization-based methods are challenging to operate on large scale datasets.</figcaption>
+      </figure>
+
+      <h3 class="sub-title">Versus voxels and cages</h3>
+      <div class="prose">
+        <p>Voxel-based approximations such as Geodesic Voxel Binding are robust to imperfect geometry, but merge parts that are spatially close yet geodesically distant. Cage-based coordinates suffer the same failure, and additionally require watertight cages with correct topology.</p>
+      </div>
+
+      <div class="figure-row">
+        <figure class="figure">
+          <img src="static/images/vs_voxel_binding.png" width="1700" height="769" loading="lazy"
+               alt="Distance fields on a character with a hand resting near the torso. The voxelized method leaks distance across the gap, the cut-cell result keeps hand and torso distinct.">
+          <figcaption>Voxelization introduces unintended connections across narrow gaps, such as the hand and the torso.</figcaption>
+        </figure>
+        <figure class="figure">
+          <img src="static/images/vs_cage.png" width="1700" height="765" loading="lazy"
+               alt="Comparison of a cage enclosing two nearby parts against the cut-cell graph, which keeps the parts separate.">
+          <figcaption>Cages merge close but distinct parts (left). Our graph preserves the separation (right).</figcaption>
+        </figure>
+      </div>
+
+      <h3 class="sub-title">Cut-cell graph</h3>
+      <div class="prose">
+        <p>We propose an efficient alternative &mdash; the <em>Cut-Cell Graph</em> &mdash; to approximate the true volumetric geodesic distances with graph geodesics at a substantially lower computational cost. Our graph construction &ldquo;cuts&rdquo; through grid cells with the input surface, thus inheriting the terminology &ldquo;cut-cell&rdquo; from fluid simulation.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="static/images/graph_anatomy.png" width="1700" height="450" loading="lazy"
+             alt="A tetrahedron-like shape whose graph is decomposed into three overlaid parts: blue mesh vertices and edges, orange interior grid vertices and edges, and green surface intersection vertices and edges.">
+        <figcaption>A cut-cell graph <span class="sym">G</span> consists of vertices <span class="sym">V<sup>M</sup></span> and edges <span class="sym">E<sup>M</sup></span> from the input mesh, interior vertices <span class="sym">V<sup>I</sup></span> and edges <span class="sym">E<sup>I</sup></span> from the voxel grid, and surface vertices <span class="sym">V<sup>S</sup></span> where the mesh and the grid meet. Edges <span class="sym">E<sup>S</sup></span> connect <span class="sym">V<sup>S</sup></span> to <span class="sym">V<sup>M</sup></span> so that all graph vertices are connected.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p>Construction involves only two extremely robust subroutines, both trivially parallelizable:</p>
+        <ol class="steps">
+          <li><strong>Ray casting.</strong> With the mesh pre-normalized to the unit cube, cast axis-aligned rays along each of the three directions. Grid vertices and mesh intersections cut every ray into candidate segments.</li>
+          <li><strong>Generalized winding number.</strong> Query it at each segment midpoint to classify inside from outside, and keep the interior segments together with their vertices.</li>
+        </ol>
+        <p>Each surface intersection is then connected to the three corner vertices of the triangle it hits, and the original mesh vertices and edges are added to the graph.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="static/images/ray_segments.png" width="1700" height="553" loading="lazy"
+             alt="A ray passing through a 2D shape, split by black grid vertices and blue surface crossings into segments, with interior segments highlighted in orange.">
+        <figcaption>For each grid segment, diced by the grid vertices (black) and the mesh (blue), we use the <em>generalized winding number</em> to decide whether they lie on the interior of the mesh. If they are, we keep their edges (orange) and tip vertices (green and orange).</figcaption>
+      </figure>
+
+      <figure class="figure">
+        <img src="static/images/graph_gallery.jpg" width="1700" height="796" loading="lazy"
+             alt="Gallery pairing in-the-wild input meshes with their cut-cell graphs, drawn as dense orange interior edges, green surface crossings, and blue mesh wireframe.">
+        <figcaption>Cut-cell graphs (right) for in-the-wild input meshes (left). Orange denotes the <em>interior</em>, green the <em>surface intersection</em>, and blue the input <em>mesh</em>.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p>To turn the graph into a skinning prior, we sample <span class="sym">N</span> = 5 points on each bone and take their closest graph vertices as sources. Dijkstra&rsquo;s algorithm then yields the shortest graph geodesic distance <span class="sym">d<sub>ij</sub></span> from every vertex <span class="sym">i</span> to every bone <span class="sym">j</span>.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="static/images/distance_init.png" width="1700" height="498" loading="lazy"
+             alt="Diagram showing points sampled along a bone, purple arrows pointing to their nearest graph vertices, and the resulting set of purple source vertices used to seed Dijkstra's algorithm.">
+        <figcaption>Points sampled on the bone (black, left) &ldquo;vote&rdquo; for their closest graph vertices. The resulting source vertices (purple, right) seed the distance traversal.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p>A kernel maps these distances to skinning weights, which are rescaled at each vertex for partition of unity. Here <span class="sym">&alpha;</span> controls smoothness and <span class="sym">D</span> is the bounding box extent:</p>
+      </div>
+
+      <div class="equation" role="math" aria-label="w sub i j equals the square of one over the quantity one minus alpha times d i j over D, plus alpha times d i j over D squared"><span class="eq-var">w<sub class="eq-sub">ij</sub></span><span class="eq-rel">=</span><span class="eq-group"><span class="eq-paren">(</span><span class="frac"><span class="frac-num">1</span><span class="frac-den">(1&nbsp;&minus;&nbsp;&alpha;)&thinsp;(<span class="eq-var">d<sub class="eq-sub">ij</sub></span>/<span class="eq-var">D</span>)&nbsp;+&nbsp;&alpha;&thinsp;(<span class="eq-var">d<sub class="eq-sub">ij</sub></span>/<span class="eq-var">D</span>)<sup class="eq-pow">2</sup></span></span><span class="eq-paren">)</span><sup class="eq-pow">2</sup></span></div>
+
+      <figure class="figure">
+        <img src="static/images/prior_gallery.jpg" width="1700" height="919" loading="lazy"
+             alt="Gallery of characters shown three ways: input mesh with joints, the cut-cell skinning prior, and the neural prediction built on that prior, both weight visualizations using rainbow per-joint colors.">
+        <figcaption>Paired input meshes and joints, the cut-cell skinning prior, and neural skinning predictions based on the prior.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============================= SPEED ============================= -->
+  <section id="speed" class="section section-alt">
+    <div class="wrap wrap-content">
+      <h2 class="section-title">Speed</h2>
+      <div class="prose">
+        <p>Even a baseline CPU implementation of our approach achieves orders-of-magnitude speedups over alternative volumetric meshing techniques.</p>
+      </div>
+
+      <figure class="table-figure">
+        <figcaption class="table-caption">Graph construction time in seconds. Parentheses indicate our speedup over each baseline.</figcaption>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Grid resolution</th>
+                <th scope="col">8</th><th scope="col">16</th><th scope="col">32</th><th scope="col">64</th><th scope="col">128</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">fTetWild</th>
+                <td>5.72 <span class="gain">636&times;</span></td>
+                <td>6.43 <span class="gain">643&times;</span></td>
+                <td>6.84 <span class="gain">570&times;</span></td>
+                <td>13.37 <span class="gain">461&times;</span></td>
+                <td>75.58 <span class="gain">548&times;</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Mandoline</th>
+                <td>0.12 <span class="gain">13&times;</span></td>
+                <td>0.19 <span class="gain">19&times;</span></td>
+                <td>0.45 <span class="gain">38&times;</span></td>
+                <td>2.50 <span class="gain">86&times;</span></td>
+                <td>24.69 <span class="gain">179&times;</span></td>
+              </tr>
+              <tr class="row-ours">
+                <th scope="row">Ours</th>
+                <td><strong>0.009</strong></td><td><strong>0.010</strong></td><td><strong>0.012</strong></td><td><strong>0.029</strong></td><td><strong>0.138</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </figure>
+
+      <div class="figure-row">
+        <figure class="figure">
+          <img src="static/images/runtime_graph.png" width="1700" height="1234" loading="lazy"
+               alt="Log-log plot of graph construction time versus grid resolution. Our curve sits two to three orders of magnitude below fTetWild and Mandoline at every resolution.">
+          <figcaption>Graph construction time vs. grid resolution.</figcaption>
+        </figure>
+        <figure class="figure">
+          <img src="static/images/runtime_prior.png" width="1700" height="1025" loading="lazy"
+               alt="Stacked area plot of total prior computation time against grid resolution, split into graph construction, geodesic distances, and other, tracking an O of R squared reference line.">
+          <figcaption>Total prior computation time vs. grid resolution.</figcaption>
+        </figure>
+      </div>
+
+      <div class="prose">
+        <p>Against Geodesic Voxel Binding, our prior is more accurate at every resolution, and reaches higher accuracy at a much coarser grid (<span class="sym">R</span> = 64 vs. <span class="sym">R</span> = 256).</p>
+      </div>
+
+      <figure class="figure">
+        <img src="static/images/vs_gvb_plots.jpg" width="1700" height="565" loading="lazy"
+             alt="Three plots against grid resolution: runtime, skinning L1 error, and graph complexity, comparing ours to geodesic voxel binding.">
+        <figcaption>Runtime, <span class="sym">L1</span> error, and graph complexity compared with Geodesic Voxel Binding.</figcaption>
+      </figure>
+
+      <figure class="figure">
+        <img src="static/images/runtime_breakdown.png" width="1700" height="796" loading="lazy"
+             alt="Two rows of pie charts across grid resolutions showing that graph construction dominates our runtime while geodesic distance computation dominates geodesic voxel binding.">
+        <figcaption>Runtime breakdown of the cut-cell prior and geodesic voxel binding, where <span class="sym">R</span> denotes the grid resolution.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============================= RESULTS ============================= -->
+  <section id="results" class="section">
+    <div class="wrap wrap-content">
+      <h2 class="section-title">Results</h2>
+
+      <div class="tabs" data-tabs>
+        <div class="tablist" role="tablist" aria-label="Results per backbone">
+          <button class="tab" role="tab" id="tab-rignet" aria-controls="panel-rignet" aria-selected="true">RigNet</button>
+          <button class="tab" role="tab" id="tab-unirig" aria-controls="panel-unirig" aria-selected="false" tabindex="-1">UniRig</button>
+          <button class="tab" role="tab" id="tab-puppeteer" aria-controls="panel-puppeteer" aria-selected="false" tabindex="-1">Puppeteer</button>
+        </div>
+
+        <!-- ---------- RigNet ---------- -->
+        <div class="tabpanel" role="tabpanel" id="panel-rignet" aria-labelledby="tab-rignet" tabindex="0">
+          <p class="panel-intro">We replace RigNet&rsquo;s voxel-based geodesic distances with graph geodesic distances computed on our cut-cell graph. Evaluated on ModelsResource.</p>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Method</th>
+                  <th scope="col">avg L1 <span class="arrow">&darr;</span></th>
+                  <th scope="col">Precision <span class="arrow">&uarr;</span></th>
+                  <th scope="col">Recall <span class="arrow">&uarr;</span></th>
+                  <th scope="col">E<sub>def</sub> <span class="arrow">&darr;</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">RigNet</th><td>0.432</td><td>0.803</td><td>0.794</td><td>8.58</td></tr>
+                <tr class="row-ours"><th scope="row">RigNet + Ours</th><td><strong>0.367</strong></td><td><strong>0.850</strong></td><td><strong>0.798</strong></td><td><strong>6.06</strong></td></tr>
+                <tr class="row-delta"><th scope="row">Improvement</th><td>15.05%</td><td>5.85%</td><td>0.50%</td><td>29.37%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figure class="figure">
+            <img src="static/images/qual_rignet.jpg" width="1500" height="1416" loading="lazy"
+                 alt="Qualitative skinning weight comparison on RigNet across several characters, with baseline, ours, and ground truth columns.">
+            <figcaption>Our prior better separates geodesically distant but spatially close parts, such as long hair against the shoulder (second row).</figcaption>
+          </figure>
+          <figure class="figure">
+            <img src="static/images/anim_rignet.png" width="1700" height="1072" loading="lazy"
+                 alt="Animated poses comparing RigNet against RigNet plus our prior, with red circles marking sticking artifacts at hair and feet in the baseline.">
+            <figcaption>Under animation, the baseline produces visible &ldquo;sticking&rdquo; artifacts at the hair and feet.</figcaption>
+          </figure>
+        </div>
+
+        <!-- ---------- UniRig ---------- -->
+        <div class="tabpanel" role="tabpanel" id="panel-unirig" aria-labelledby="tab-unirig" tabindex="0" hidden>
+          <p class="panel-intro">We substitute our prior for UniRig&rsquo;s voxel-based skinning weights, and the network is trained to predict the residual between the prior and the ground truth.</p>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col" rowspan="2">Method</th>
+                  <th scope="col" colspan="4" class="group-head">Articulation-XL 2.0</th>
+                  <th scope="col" colspan="4" class="group-head group-head-alt">Articulation-XL 2.0 (de-duplicated)</th>
+                </tr>
+                <tr>
+                  <th scope="col">avg L1 <span class="arrow">&darr;</span></th><th scope="col">Prec. <span class="arrow">&uarr;</span></th><th scope="col">Recall <span class="arrow">&uarr;</span></th><th scope="col">E<sub>def</sub> <span class="arrow">&darr;</span></th>
+                  <th scope="col">avg L1 <span class="arrow">&darr;</span></th><th scope="col">Prec. <span class="arrow">&uarr;</span></th><th scope="col">Recall <span class="arrow">&uarr;</span></th><th scope="col">E<sub>def</sub> <span class="arrow">&darr;</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">UniRig</th><td>0.747</td><td>0.746</td><td>0.673</td><td>21.25</td><td>0.768</td><td>0.736</td><td>0.663</td><td>25.29</td></tr>
+                <tr class="row-ours"><th scope="row">UniRig + Ours</th><td><strong>0.386</strong></td><td><strong>0.820</strong></td><td><strong>0.850</strong></td><td><strong>10.91</strong></td><td><strong>0.447</strong></td><td><strong>0.794</strong></td><td><strong>0.829</strong></td><td><strong>14.18</strong></td></tr>
+                <tr class="row-delta"><th scope="row">Improvement</th><td>48.33%</td><td>9.92%</td><td>26.30%</td><td>48.66%</td><td>41.80%</td><td>7.88%</td><td>25.04%</td><td>43.93%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figure class="figure">
+            <img src="static/images/qual_unirig.jpg" width="1500" height="1455" loading="lazy"
+                 alt="Qualitative skinning weight comparison on UniRig across several creatures, with baseline, ours, and ground truth columns.">
+            <figcaption>Our prior helps the baseline disambiguate fine parts that lie spatially close yet are topologically far apart, such as the creature&rsquo;s long claws (first row).</figcaption>
+          </figure>
+          <figure class="figure">
+            <img src="static/images/anim_unirig.png" width="1700" height="1111" loading="lazy"
+                 alt="Animated poses comparing UniRig against UniRig plus our prior, showing a dragged middle finger and kinked rabbit ear in the baseline.">
+            <figcaption>The baseline deforms slender extremities unnaturally: the middle finger is dragged along with the index finger, and the rabbit&rsquo;s ear root and hip kink.</figcaption>
+          </figure>
+        </div>
+
+        <!-- ---------- Puppeteer ---------- -->
+        <div class="tabpanel" role="tabpanel" id="panel-puppeteer" aria-labelledby="tab-puppeteer" tabindex="0" hidden>
+          <p class="panel-intro">We concatenate the cut-cell weights with Puppeteer&rsquo;s point features after the attention modules, and a lightweight MLP fuses them before the final similarity computation.</p>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col" rowspan="2">Method</th>
+                  <th scope="col" colspan="4" class="group-head">Articulation-XL 2.0</th>
+                  <th scope="col" colspan="4" class="group-head group-head-alt">Articulation-XL 2.0 (de-duplicated)</th>
+                </tr>
+                <tr>
+                  <th scope="col">avg L1 <span class="arrow">&darr;</span></th><th scope="col">Prec. <span class="arrow">&uarr;</span></th><th scope="col">Recall <span class="arrow">&uarr;</span></th><th scope="col">E<sub>def</sub> <span class="arrow">&darr;</span></th>
+                  <th scope="col">avg L1 <span class="arrow">&darr;</span></th><th scope="col">Prec. <span class="arrow">&uarr;</span></th><th scope="col">Recall <span class="arrow">&uarr;</span></th><th scope="col">E<sub>def</sub> <span class="arrow">&darr;</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Puppeteer</th><td>0.335</td><td>0.876</td><td><strong>0.740</strong></td><td>5.949</td><td>0.377</td><td>0.859</td><td><strong>0.735</strong></td><td>7.763</td></tr>
+                <tr class="row-ours"><th scope="row">Puppeteer + Ours</th><td><strong>0.320</strong></td><td><strong>0.896</strong></td><td>0.724</td><td><strong>5.333</strong></td><td><strong>0.368</strong></td><td><strong>0.877</strong></td><td>0.712</td><td><strong>7.453</strong></td></tr>
+                <tr class="row-delta"><th scope="row">Improvement</th><td>+4.48%</td><td>+2.28%</td><td class="is-neg">&minus;2.16%</td><td>+10.36%</td><td>+2.39%</td><td>+2.10%</td><td class="is-neg">&minus;3.13%</td><td>+3.99%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figure class="figure">
+            <img src="static/images/qual_puppeteer.jpg" width="1500" height="1320" loading="lazy"
+                 alt="Qualitative skinning weight comparison on Puppeteer, including a character holding a sword whose weights leak from unrelated joints in the baseline.">
+            <figcaption>On rare attached objects such as the sword (top row), the baseline leaks skinning weights from unrelated joints.</figcaption>
+          </figure>
+          <figure class="figure">
+            <img src="static/images/anim_puppeteer.jpg" width="1070" height="1400" loading="lazy"
+                 alt="Four rows of animated comparisons against Puppeteer, annotated with L1 and deformation error values under each pose.">
+            <figcaption>In the first two rows, both methods have nearly identical <span class="sym">L1</span>, yet our prior yields visibly cleaner deformations and a much lower <span class="sym">E</span><sub>def</sub>.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================= ROBUSTNESS ============================= -->
+  <section id="robustness" class="section section-alt">
+    <div class="wrap wrap-content">
+      <h2 class="section-title">Robustness</h2>
+
+      <div class="prose">
+        <p>Because the graph is built from fast winding number queries and axis-aligned ray casts, it is robust to non-watertight meshes, noisy geometry, and polygon soups.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="static/images/robustness.png" width="1700" height="408" loading="lazy"
+             alt="An open, hole-riddled input mesh, the cut-cell graph built on it, and the resulting part-consistent skinning prior.">
+        <figcaption>The input mesh (left) is open and non-watertight, with holes scattered across the surface. Our graph (middle) is still built robustly, and the resulting prior (right) yields part-consistent regions.</figcaption>
+      </figure>
+
+    </div>
+  </section>
+
+  <!-- ========================= ACKNOWLEDGEMENTS ========================= -->
+  <section id="acknowledgements" class="section">
+    <div class="wrap wrap-content">
+      <h2 class="section-title">Acknowledgements</h2>
+      <div class="prose">
+        <p>We thank the authors of
+          <a href="https://zhan-xu.github.io/rig-net/" target="_blank" rel="noopener noreferrer">RigNet</a>,
+          <a href="https://zjp-shadow.github.io/works/UniRig/" target="_blank" rel="noopener noreferrer">UniRig</a>, and
+          <a href="https://chaoyuesong.github.io/Puppeteer/" target="_blank" rel="noopener noreferrer">Puppeteer</a>
+          for releasing their code and pretrained checkpoints, which made the integrations and comparisons in this work possible.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================= BIBTEX ============================= -->
+  <section id="bibtex" class="section">
+    <div class="wrap wrap-content">
+      <h2 class="section-title">BibTeX</h2>
+      <!-- TODO: update the venue fields once publication details are final. -->
+      <div class="code-block">
+        <button class="copy-btn" type="button" data-copy-target="bibtex-source">Copy</button>
+        <pre id="bibtex-source"><code>@article{ma2026cutcell,
+  title   = {A Geodesic Cut-Cell Prior for Neural Skinning},
+  author  = {Ma, Wenchao and Dwarakanath, Surya and Ben-Shabat, Yizhak
+             and Kneub{\"u}hler, Dario and Jiang, Haomiao
+             and Huang, Sharon X. and Liu, Hsueh-Ti Derek},
+  year    = {2026}
+}</code></pre>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap wrap-content">
+    <p>Penn State University &middot; Roblox</p>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" hidden>
+  <button class="lightbox-close" type="button" aria-label="Close image viewer">&times;</button>
+  <img class="lightbox-img" src="" alt="">
+</div>
+
+<script src="static/js/main.js"></script>
+</body>
+</html>
